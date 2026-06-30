@@ -27,3 +27,21 @@ Ver PRD "Ordenamiento" y módulo `GoalSorter`.
 
 - Historia de usuario 6
 - Historia de usuario 7
+
+## Notas de implementación (corte 005)
+
+- Dominio (TDD): `GoalSorter` puro en `backend/src/domain/goal-sorter.ts`
+  (`sortActiveGoals`): vencidas al tope → `deadline` asc → desempate determinista
+  por `createdAt` asc. Estable (empate total preserva orden de entrada) y puro
+  (no muta la entrada). 10 tests en `goal-sorter.test.ts`.
+- Backend: `GoalsService.listActiveGoals` aplica `sortActiveGoals` sobre las
+  respuestas ya mapeadas. El orden final depende de `isOverdue`, que se deriva
+  contra la fecha local en el mapper, por eso no puede resolverse en el ORDER BY
+  de SQL (el repositorio mantiene `deadline asc, created_at asc` como pre-orden
+  determinista).
+- Frontend: el `GoalList` renderiza en el orden recibido (sin duplicar la regla)
+  y `GoalCard` ya muestra el badge "Vencida" (`isOverdue`). Sin cambios de UI.
+
+Feedback loops: 42 tests pass, typecheck limpio (backend+frontend).
+Nota: el orden se verifica en el módulo puro; la ruta service→repositorio no se
+ejecutó en runtime (sin Postgres), consistente con cortes previos.
