@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 
+import { sortActiveGoals } from "../domain/goal-sorter";
 import { validateGoalCreation } from "../domain/goal-validation";
 import type { CreateGoalDto } from "./dto/create-goal.dto";
 import { toGoalResponse, today } from "./goal.mapper";
@@ -34,6 +35,9 @@ export class GoalsService {
   async listActiveGoals(userId: string): Promise<GoalResponse[]> {
     const asOf = today();
     const rows = await this.repository.listActive(userId);
-    return rows.map((row) => toGoalResponse(row, asOf));
+    const goals = rows.map((row) => toGoalResponse(row, asOf));
+    // `isOverdue` se deriva en el mapper contra la fecha local, así que el orden
+    // final (vencidas al tope) solo se conoce aquí, no en el ORDER BY de SQL.
+    return sortActiveGoals(goals);
   }
 }
