@@ -1,0 +1,20 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Entorno
+.env
+.env.local
+*.local
+
+# Logs
+npm-debug.log*
+*.log
+
+# Editor / SO
+.DS_Store
+.directory
+.idea/
+.vscode/

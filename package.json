@@ -1,0 +1,23 @@
+{
+  "name": "metas-ahorro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Microservicio de metas de ahorro (API-first) + SPA. Monorepo backend/frontend.",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"backend/src/domain/**/*.test.ts\"",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:backend": "npm run start:dev --workspace backend",
+    "dev:frontend": "npm run dev --workspace frontend"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}
