@@ -3,12 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContribution,
   createGoal,
+  deleteGoal,
   fetchActiveGoals,
+  updateGoal,
 } from "../api/client";
 import type {
   CreateContributionInput,
   CreateGoalInput,
   Goal,
+  UpdateGoalInput,
 } from "../api/types";
 
 export const ACTIVE_GOALS_KEY = ["goals", "active"] as const;
@@ -27,6 +30,44 @@ export function useCreateGoal() {
   return useMutation({
     mutationFn: (input: CreateGoalInput) => createGoal(input),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+    },
+  });
+}
+
+/** Edita campos planos de una meta y refresca la lista al tener éxito. */
+export function useUpdateGoal(goalId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateGoalInput) => updateGoal(goalId, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+    },
+  });
+}
+
+/**
+ * Elimina (soft-delete) una meta con optimistic UI: desaparece de la lista al
+ * instante y, si el backend falla, se restaura.
+ */
+export function useDeleteGoal(goalId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteGoal(goalId),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ACTIVE_GOALS_KEY });
+      const previous = queryClient.getQueryData<Goal[]>(ACTIVE_GOALS_KEY);
+      queryClient.setQueryData<Goal[]>(ACTIVE_GOALS_KEY, (goals) =>
+        goals?.filter((goal) => goal.id !== goalId),
+      );
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(ACTIVE_GOALS_KEY, context.previous);
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
     },
   });

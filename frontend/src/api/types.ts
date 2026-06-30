@@ -22,6 +22,14 @@ export interface CreateGoalInput {
   deadline: string;
 }
 
+/** Edición parcial de campos planos. `confirm` responde al `ConfirmModal`. */
+export interface UpdateGoalInput {
+  name?: string;
+  targetAmount?: string;
+  deadline?: string;
+  confirm?: boolean;
+}
+
 /** Aporte del ledger tal como lo devuelve la API. */
 export interface Contribution {
   id: string;
@@ -44,5 +52,16 @@ export class ApiValidationError extends Error {
   constructor(public readonly errors: FieldError[]) {
     super("Validación fallida");
     this.name = "ApiValidationError";
+  }
+}
+
+/**
+ * El backend (409) rechazó un cambio destructivo por falta de confirmación. El
+ * frontend muestra el `ConfirmModal` y reintenta con `confirm: true`.
+ */
+export class ConfirmationRequiredError extends Error {
+  constructor(message = "Este cambio requiere confirmación.") {
+    super(message);
+    this.name = "ConfirmationRequiredError";
   }
 }

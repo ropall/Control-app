@@ -1,10 +1,12 @@
 import {
   ApiValidationError,
+  ConfirmationRequiredError,
   type Contribution,
   type CreateContributionInput,
   type CreateGoalInput,
   type FieldError,
   type Goal,
+  type UpdateGoalInput,
 } from "./types";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
@@ -36,6 +38,14 @@ async function parseError(res: Response): Promise<Error> {
 
   const message =
     (body as { message?: string })?.message ?? `Error ${res.status}`;
+
+  if (
+    res.status === 409 &&
+    (body as { requiresConfirmation?: unknown })?.requiresConfirmation === true
+  ) {
+    return new ConfirmationRequiredError(message);
+  }
+
   return new Error(message);
 }
 
@@ -59,6 +69,31 @@ export async function createGoal(input: CreateGoalInput): Promise<Goal> {
     throw await parseError(res);
   }
   return (await res.json()) as Goal;
+}
+
+export async function updateGoal(
+  goalId: string,
+  input: UpdateGoalInput,
+): Promise<Goal> {
+  const res = await fetch(`${BASE_URL}/v1/goals/${goalId}`, {
+    method: "PATCH",
+    headers: { ...DEV_HEADERS, "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as Goal;
+}
+
+export async function deleteGoal(goalId: string): Promise<void> {
+  const res = await fetch(`${BASE_URL}/v1/goals/${goalId}`, {
+    method: "DELETE",
+    headers: DEV_HEADERS,
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
 }
 
 export async function fetchContributions(

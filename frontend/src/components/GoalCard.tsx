@@ -1,5 +1,10 @@
+import { useState } from "react";
+
 import type { Goal } from "../api/types";
+import { useDeleteGoal } from "../hooks/useGoals";
+import { ConfirmModal } from "./ConfirmModal";
 import { ContributionForm } from "./ContributionForm";
+import { EditGoalForm } from "./EditGoalForm";
 import { ProgressBar } from "./ProgressBar";
 
 interface GoalCardProps {
@@ -11,20 +16,40 @@ function money(currency: string, amount: string): string {
 }
 
 export function GoalCard({ goal }: GoalCardProps) {
+  const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const deleteGoal = useDeleteGoal(goal.id);
+
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <header className="mb-2 flex items-start justify-between gap-2">
         <h3 className="font-semibold text-slate-800">{goal.name}</h3>
-        {goal.isOverdue && (
-          <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-            Vencida
-          </span>
-        )}
-        {goal.isAchieved && (
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
-            Lograda
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {goal.isOverdue && (
+            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+              Vencida
+            </span>
+          )}
+          {goal.isAchieved && (
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
+              Lograda
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className="text-xs font-medium text-sky-600 hover:underline"
+          >
+            Editar
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="text-xs font-medium text-red-600 hover:underline"
+          >
+            Eliminar
+          </button>
+        </div>
       </header>
 
       <ProgressBar percent={goal.progressPercent} achieved={goal.isAchieved} />
@@ -54,7 +79,32 @@ export function GoalCard({ goal }: GoalCardProps) {
         Fecha límite: {goal.deadline}
       </p>
 
-      <ContributionForm goal={goal} />
+      {editing ? (
+        <EditGoalForm goal={goal} onClose={() => setEditing(false)} />
+      ) : (
+        <ContributionForm goal={goal} />
+      )}
+
+      {confirmingDelete && (
+        <ConfirmModal
+          title="Eliminar meta"
+          message={
+            <>
+              ¿Seguro que quieres eliminar «{goal.name}»? Desaparecerá de tus
+              vistas, aunque su historial de aportes se conserva.
+            </>
+          }
+          confirmLabel="Eliminar"
+          destructive
+          busy={deleteGoal.isPending}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() =>
+            deleteGoal.mutate(undefined, {
+              onSuccess: () => setConfirmingDelete(false),
+            })
+          }
+        />
+      )}
     </article>
   );
 }

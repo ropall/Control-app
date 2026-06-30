@@ -2,13 +2,18 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  Param,
+  Patch,
   Post,
   Query,
 } from "@nestjs/common";
 
 import { UserId } from "../common/user-id.decorator";
 import type { CreateGoalDto } from "./dto/create-goal.dto";
+import type { UpdateGoalDto } from "./dto/update-goal.dto";
 import type { GoalResponse } from "./goal.types";
 import { GoalsService } from "./goals.service";
 
@@ -35,5 +40,23 @@ export class GoalsController {
       );
     }
     return this.goals.listActiveGoals(userId);
+  }
+
+  @Patch(":id")
+  update(
+    @UserId() userId: string,
+    @Param("id") id: string,
+    @Body() dto: UpdateGoalDto,
+  ): Promise<GoalResponse> {
+    return this.goals.updateGoal(userId, id, dto);
+  }
+
+  @Delete(":id")
+  @HttpCode(204)
+  remove(
+    @UserId() userId: string,
+    @Param("id") id: string,
+  ): Promise<void> {
+    return this.goals.deleteGoal(userId, id);
   }
 }

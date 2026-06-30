@@ -31,6 +31,71 @@ export class GoalsRepository {
     return result.rows[0];
   }
 
+  /** Una meta del usuario, viva o eliminada. `null` si no existe o no es suya. */
+  async findById(goalId: string, userId: string): Promise<GoalRow | null> {
+    const result = await this.pool.query<GoalRow>(
+      `SELECT ${GoalsRepository.COLUMNS}
+       FROM goals
+       WHERE id = $1 AND user_id = $2`,
+      [goalId, userId],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  /**
+   * Aplica una edición parcial de campos planos. Solo escribe los campos
+   * presentes en `changes`; `currency` y los montos cacheados nunca se tocan
+   * aquí. Devuelve la fila actualizada, o `null` si la meta no existe, no es del
+   * usuario o está eliminada.
+   */
+  async update(
+    goalId: string,
+    userId: string,
+    changes: { name?: string; targetAmount?: string; deadline?: string },
+  ): Promise<GoalRow | null> {
+    const sets: string[] = [];
+    const values: unknown[] = [goalId, userId];
+
+    if (changes.name !== undefined) {
+      values.push(changes.name);
+      sets.push(`name = $${values.length}`);
+    }
+    if (changes.targetAmount !== undefined) {
+      values.push(changes.targetAmount);
+      sets.push(`target_amount = $${values.length}`);
+    }
+    if (changes.deadline !== undefined) {
+      values.push(changes.deadline);
+      sets.push(`deadline = $${values.length}`);
+    }
+
+    if (sets.length === 0) {
+      // Nada que escribir: devolvemos la fila vigente sin tocar la BD.
+      return this.findById(goalId, userId);
+    }
+
+    const result = await this.pool.query<GoalRow>(
+      `UPDATE goals SET ${sets.join(", ")}
+       WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+       RETURNING ${GoalsRepository.COLUMNS}`,
+      values,
+    );
+    return result.rows[0] ?? null;
+  }
+
+  /**
+   * Soft-delete: marca `deleted_at` para ocultar la meta de todas las vistas
+   * conservando su ledger. Devuelve `true` si marcó una meta viva del usuario.
+   */
+  async softDelete(goalId: string, userId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE goals SET deleted_at = now()
+       WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+      [goalId, userId],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
   /** Metas activas (no eliminadas) del usuario, ordenadas por fecha próxima. */
   async listActive(userId: string): Promise<GoalRow[]> {
     const result = await this.pool.query<GoalRow>(

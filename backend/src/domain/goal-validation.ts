@@ -25,43 +25,80 @@ const ISO_4217: ReadonlySet<string> = new Set(
   Intl.supportedValuesOf("currency"),
 );
 
+/**
+ * Valida el `name` con las reglas del PRD (obligatorio, 1–80). Devuelve el
+ * error o `null`. Compartido por creación y edición para que la regla viva en
+ * un solo lugar.
+ */
+export function validateName(value: unknown): ValidationError | null {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    return { field: "name", message: "El nombre es obligatorio." };
+  }
+  if (value.trim().length > NAME_MAX) {
+    return {
+      field: "name",
+      message: `El nombre no puede superar ${NAME_MAX} caracteres.`,
+    };
+  }
+  return null;
+}
+
+/** Valida el `targetAmount` (string decimal, > 0). Devuelve el error o `null`. */
+export function validateTargetAmount(value: unknown): ValidationError | null {
+  if (typeof value !== "string") {
+    return {
+      field: "targetAmount",
+      message: "El monto objetivo es obligatorio (string decimal).",
+    };
+  }
+  try {
+    if (parseMoney(value) <= 0n) {
+      return {
+        field: "targetAmount",
+        message: "El monto objetivo debe ser mayor que 0.",
+      };
+    }
+  } catch {
+    return {
+      field: "targetAmount",
+      message: "El monto objetivo tiene un formato inválido.",
+    };
+  }
+  return null;
+}
+
+/**
+ * Valida la forma de la `deadline` (string 'YYYY-MM-DD' real). NO juzga si es
+ * futura: esa regla difiere entre crear (debe ser futura) y editar (se permite
+ * el pasado con aviso). Devuelve el error o `null`.
+ */
+export function validateDeadlineShape(value: unknown): ValidationError | null {
+  if (typeof value !== "string" || !ISO_DATE.test(value)) {
+    return {
+      field: "deadline",
+      message: "La fecha límite es obligatoria con formato YYYY-MM-DD.",
+    };
+  }
+  if (!isRealDate(value)) {
+    return {
+      field: "deadline",
+      message: "La fecha límite no es una fecha válida.",
+    };
+  }
+  return null;
+}
+
 export function validateGoalCreation(
   input: CreateGoalInput,
   today: string,
 ): ValidationError[] {
   const errors: ValidationError[] = [];
 
-  // name: obligatorio, 1–80 caracteres.
-  if (typeof input.name !== "string" || input.name.trim().length === 0) {
-    errors.push({ field: "name", message: "El nombre es obligatorio." });
-  } else if (input.name.trim().length > NAME_MAX) {
-    errors.push({
-      field: "name",
-      message: `El nombre no puede superar ${NAME_MAX} caracteres.`,
-    });
-  }
+  const nameError = validateName(input.name);
+  if (nameError) errors.push(nameError);
 
-  // targetAmount: obligatorio, > 0, decimal exacto.
-  if (typeof input.targetAmount !== "string") {
-    errors.push({
-      field: "targetAmount",
-      message: "El monto objetivo es obligatorio (string decimal).",
-    });
-  } else {
-    try {
-      if (parseMoney(input.targetAmount) <= 0n) {
-        errors.push({
-          field: "targetAmount",
-          message: "El monto objetivo debe ser mayor que 0.",
-        });
-      }
-    } catch {
-      errors.push({
-        field: "targetAmount",
-        message: "El monto objetivo tiene un formato inválido.",
-      });
-    }
-  }
+  const targetError = validateTargetAmount(input.targetAmount);
+  if (targetError) errors.push(targetError);
 
   // currency: ISO 4217 válida.
   if (typeof input.currency !== "string" || !ISO_4217.has(input.currency)) {
@@ -71,18 +108,11 @@ export function validateGoalCreation(
     });
   }
 
-  // deadline: obligatoria, fecha válida y futura al crear.
-  if (typeof input.deadline !== "string" || !ISO_DATE.test(input.deadline)) {
-    errors.push({
-      field: "deadline",
-      message: "La fecha límite es obligatoria con formato YYYY-MM-DD.",
-    });
-  } else if (!isRealDate(input.deadline)) {
-    errors.push({
-      field: "deadline",
-      message: "La fecha límite no es una fecha válida.",
-    });
-  } else if (input.deadline <= today) {
+  // deadline: forma válida y, al crear, futura.
+  const deadlineError = validateDeadlineShape(input.deadline);
+  if (deadlineError) {
+    errors.push(deadlineError);
+  } else if ((input.deadline as string) <= today) {
     errors.push({
       field: "deadline",
       message: "La fecha límite debe ser futura.",
