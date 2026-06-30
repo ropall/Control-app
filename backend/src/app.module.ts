@@ -5,11 +5,12 @@ import {
 } from "@nestjs/common";
 
 import { UserContextMiddleware } from "./common/user-context.middleware";
+import { ContributionsModule } from "./contributions/contributions.module";
 import { DatabaseModule } from "./db/database.module";
 import { GoalsModule } from "./goals/goals.module";
 
 @Module({
-  imports: [DatabaseModule, GoalsModule],
+  imports: [DatabaseModule, GoalsModule, ContributionsModule],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

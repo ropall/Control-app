@@ -1,4 +1,5 @@
 import type { Goal } from "../api/types";
+import { ContributionForm } from "./ContributionForm";
 import { ProgressBar } from "./ProgressBar";
 
 interface GoalCardProps {
@@ -52,6 +53,8 @@ export function GoalCard({ goal }: GoalCardProps) {
       <p className="mt-2 text-xs text-slate-400">
         Fecha límite: {goal.deadline}
       </p>
+
+      <ContributionForm goal={goal} />
     </article>
   );
 }

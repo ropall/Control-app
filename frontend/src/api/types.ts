@@ -22,6 +22,18 @@ export interface CreateGoalInput {
   deadline: string;
 }
 
+/** Aporte del ledger tal como lo devuelve la API. */
+export interface Contribution {
+  id: string;
+  goalId: string;
+  amount: string;
+  createdAt: string;
+}
+
+export interface CreateContributionInput {
+  amount: string;
+}
+
 export interface FieldError {
   field: string;
   message: string;

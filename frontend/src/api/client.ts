@@ -1,5 +1,7 @@
 import {
   ApiValidationError,
+  type Contribution,
+  type CreateContributionInput,
   type CreateGoalInput,
   type FieldError,
   type Goal,
@@ -57,4 +59,31 @@ export async function createGoal(input: CreateGoalInput): Promise<Goal> {
     throw await parseError(res);
   }
   return (await res.json()) as Goal;
+}
+
+export async function fetchContributions(
+  goalId: string,
+): Promise<Contribution[]> {
+  const res = await fetch(`${BASE_URL}/v1/goals/${goalId}/contributions`, {
+    headers: DEV_HEADERS,
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as Contribution[];
+}
+
+export async function createContribution(
+  goalId: string,
+  input: CreateContributionInput,
+): Promise<Contribution> {
+  const res = await fetch(`${BASE_URL}/v1/goals/${goalId}/contributions`, {
+    method: "POST",
+    headers: { ...DEV_HEADERS, "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as Contribution;
 }

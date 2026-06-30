@@ -1,9 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createGoal, fetchActiveGoals } from "../api/client";
-import type { CreateGoalInput } from "../api/types";
+import {
+  createContribution,
+  createGoal,
+  fetchActiveGoals,
+} from "../api/client";
+import type {
+  CreateContributionInput,
+  CreateGoalInput,
+  Goal,
+} from "../api/types";
 
-const ACTIVE_GOALS_KEY = ["goals", "active"] as const;
+export const ACTIVE_GOALS_KEY = ["goals", "active"] as const;
 
 /** Lista de metas activas del usuario. */
 export function useActiveGoals() {
@@ -22,4 +30,56 @@ export function useCreateGoal() {
       void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
     },
   });
+}
+
+/**
+ * Registra un aporte con optimistic UI: la barra se mueve al instante con una
+ * estimación provisional y se reconcilia con la respuesta del backend (que es
+ * la única fuente de los campos derivados).
+ */
+export function useAddContribution(goalId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateContributionInput) =>
+      createContribution(goalId, input),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ACTIVE_GOALS_KEY });
+      const previous = queryClient.getQueryData<Goal[]>(ACTIVE_GOALS_KEY);
+      queryClient.setQueryData<Goal[]>(ACTIVE_GOALS_KEY, (goals) =>
+        goals?.map((goal) =>
+          goal.id === goalId
+            ? applyProvisionalContribution(goal, input.amount)
+            : goal,
+        ),
+      );
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(ACTIVE_GOALS_KEY, context.previous);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+    },
+  });
+}
+
+/**
+ * Estimación provisional, solo para mover la barra al instante. NO es la verdad
+ * de negocio: el backend la sobrescribe al reconciliar. Usa aritmética de punto
+ * flotante a propósito porque es descartable y de solo presentación.
+ */
+function applyProvisionalContribution(goal: Goal, amount: string): Goal {
+  const target = Number(goal.targetAmount);
+  const current = Number(goal.currentAmount) + Number(amount);
+  const remaining = Math.max(0, target - current);
+  const percent =
+    target > 0 ? Math.min(100, Math.max(0, (current / target) * 100)) : 0;
+  return {
+    ...goal,
+    currentAmount: current.toFixed(2),
+    remainingAmount: remaining.toFixed(2),
+    progressPercent: percent,
+  };
 }
