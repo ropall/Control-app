@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -42,20 +43,41 @@ export class ContributionsService {
         errors: decision.errors,
       });
     }
+    if (decision.requiresConfirmation && dto.confirm !== true) {
+      // Aporte negativo (corrección/retiro): exige confirmación explícita.
+      throw new ConflictException({
+        message: "Este aporte requiere confirmación.",
+        requiresConfirmation: true,
+      });
+    }
 
     // El monto ya viene parseado y validado por el dominio; lo serializamos en
     // forma canónica para la transacción.
-    const row = await this.repository.recordContribution(
+    const result = await this.repository.recordContribution(
       goalId,
       userId,
       formatMoney(decision.amount as bigint),
     );
-    if (!row) {
+    if (result.status === "not_found") {
       // La meta se eliminó entre la lectura y la transacción.
       throw new NotFoundException("Meta no encontrada.");
     }
+    if (result.status === "floor") {
+      // Una contribución concurrente bajó el saldo: el piso se reevalúa bajo el
+      // lock de la transacción, no solo contra la lectura previa del dominio.
+      throw new BadRequestException({
+        message: "Validación fallida",
+        errors: [
+          {
+            field: "amount",
+            message:
+              "Un aporte negativo no puede dejar el saldo por debajo de 0.",
+          },
+        ],
+      });
+    }
 
-    return toContributionResponse(row);
+    return toContributionResponse(result.row);
   }
 
   async listContributions(

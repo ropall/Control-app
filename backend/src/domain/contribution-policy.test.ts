@@ -40,3 +40,33 @@ test("rechaza un aporte sobre una meta eliminada", () => {
       .includes("goal"),
   );
 });
+
+test("acepta un aporte negativo que no deja el saldo por debajo de 0", () => {
+  const decision = evaluateContribution({ amount: "-40.00" }, ACTIVE_GOAL);
+  assert.deepEqual(decision.errors, []);
+  assert.equal(decision.amount, parseMoney("-40.00"));
+});
+
+test("un aporte negativo exige confirmación (corrección/retiro)", () => {
+  const decision = evaluateContribution({ amount: "-40.00" }, ACTIVE_GOAL);
+  assert.equal(decision.requiresConfirmation, true);
+});
+
+test("acepta un aporte negativo que deja el saldo exactamente en 0 (piso inclusivo)", () => {
+  const decision = evaluateContribution({ amount: "-100.00" }, ACTIVE_GOAL);
+  assert.deepEqual(decision.errors, []);
+  assert.equal(decision.amount, parseMoney("-100.00"));
+  assert.equal(decision.requiresConfirmation, true);
+});
+
+test("rechaza un aporte negativo que dejaría el saldo por debajo de 0", () => {
+  const decision = evaluateContribution({ amount: "-100.01" }, ACTIVE_GOAL);
+  assert.ok(decision.errors.some((e) => e.field === "amount"));
+  assert.equal(decision.amount, null);
+  assert.equal(decision.requiresConfirmation, false);
+});
+
+test("un aporte positivo nunca exige confirmación", () => {
+  const decision = evaluateContribution({ amount: "10.00" }, ACTIVE_GOAL);
+  assert.equal(decision.requiresConfirmation, false);
+});

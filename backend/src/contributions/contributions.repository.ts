@@ -1,10 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
 
+import { parseMoney } from "../domain/money";
 import { PG_POOL } from "../db/pool";
 import type {
   ContributionRow,
   GoalForContribution,
+  RecordContributionResult,
 } from "./contribution.types";
 
 /**
@@ -39,27 +41,38 @@ export class ContributionsRepository {
   /**
    * Inserta el aporte y suma su monto a `goals.current_amount` en una sola
    * transacción. Bloquea la fila de la meta (`FOR UPDATE`) para que aportes
-   * concurrentes no se pisen el total. Devuelve `null` si la meta no existe,
-   * no es del usuario o está eliminada.
+   * concurrentes no se pisen el total y para reevaluar el piso en 0 contra el
+   * saldo realmente vigente (la lectura previa del dominio puede estar obsoleta
+   * si otro aporte negativo entró en medio).
+   *
+   * Devuelve `{ status: "not_found" }` si la meta no existe, no es del usuario o
+   * está eliminada; `{ status: "floor" }` si el aporte dejaría el saldo por
+   * debajo de 0; `{ status: "ok", row }` al registrarlo.
    */
   async recordContribution(
     goalId: string,
     userId: string,
     amount: string,
-  ): Promise<ContributionRow | null> {
+  ): Promise<RecordContributionResult> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
 
-      const goal = await client.query(
-        `SELECT id FROM goals
+      const goal = await client.query<{ current_amount: string }>(
+        `SELECT current_amount::text AS current_amount FROM goals
          WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
          FOR UPDATE`,
         [goalId, userId],
       );
       if (goal.rowCount === 0) {
         await client.query("ROLLBACK");
-        return null;
+        return { status: "not_found" };
+      }
+
+      // Piso en 0 autoritativo, bajo el lock de la fila.
+      if (parseMoney(goal.rows[0].current_amount) + parseMoney(amount) < 0n) {
+        await client.query("ROLLBACK");
+        return { status: "floor" };
       }
 
       const inserted = await client.query<ContributionRow>(
@@ -75,7 +88,7 @@ export class ContributionsRepository {
       );
 
       await client.query("COMMIT");
-      return inserted.rows[0];
+      return { status: "ok", row: inserted.rows[0] };
     } catch (err) {
       await client.query("ROLLBACK");
       throw err;

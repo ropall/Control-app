@@ -23,3 +23,13 @@ export interface GoalForContribution {
   current_amount: string;
   deleted_at: Date | null;
 }
+
+/**
+ * Resultado del registro transaccional de un aporte. `floor` distingue el
+ * rechazo por piso en 0 (reevaluado bajo el lock) de la meta inexistente, para
+ * que el servicio traduzca cada caso a su HTTP correcto (400 vs 404).
+ */
+export type RecordContributionResult =
+  | { status: "ok"; row: ContributionRow }
+  | { status: "not_found" }
+  | { status: "floor" };

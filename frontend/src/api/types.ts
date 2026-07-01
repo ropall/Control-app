@@ -40,6 +40,8 @@ export interface Contribution {
 
 export interface CreateContributionInput {
   amount: string;
+  /** Confirma un aporte negativo (corrección/retiro). Responde al `ConfirmModal`. */
+  confirm?: boolean;
 }
 
 export interface FieldError {

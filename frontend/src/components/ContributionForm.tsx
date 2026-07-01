@@ -1,7 +1,12 @@
 import { useState, type FormEvent } from "react";
 
-import { ApiValidationError, type Goal } from "../api/types";
+import {
+  ApiValidationError,
+  ConfirmationRequiredError,
+  type Goal,
+} from "../api/types";
 import { useAddContribution } from "../hooks/useGoals";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface ContributionFormProps {
   goal: Goal;
@@ -11,20 +16,26 @@ interface ContributionFormProps {
 export function ContributionForm({ goal }: ContributionFormProps) {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Monto pendiente de confirmación: un aporte negativo (corrección/retiro) que
+  // el backend rechazó con 409 hasta que el usuario confirme.
+  const [pendingConfirm, setPendingConfirm] = useState<string | null>(null);
   const addContribution = useAddContribution(goal.id);
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  function submit(value: string, confirm: boolean) {
     setError(null);
-    if (amount.trim() === "") {
-      return;
-    }
-
     addContribution.mutate(
-      { amount },
+      { amount: value, confirm },
       {
-        onSuccess: () => setAmount(""),
+        onSuccess: () => {
+          setAmount("");
+          setPendingConfirm(null);
+        },
         onError: (err) => {
+          if (err instanceof ConfirmationRequiredError) {
+            setPendingConfirm(value);
+            return;
+          }
+          setPendingConfirm(null);
           if (err instanceof ApiValidationError) {
             setError(err.errors[0]?.message ?? "Aporte inválido.");
           } else {
@@ -33,6 +44,14 @@ export function ContributionForm({ goal }: ContributionFormProps) {
         },
       },
     );
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (amount.trim() === "") {
+      return;
+    }
+    submit(amount, false);
   }
 
   return (
@@ -56,6 +75,24 @@ export function ContributionForm({ goal }: ContributionFormProps) {
         </button>
       </div>
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+
+      {pendingConfirm !== null && (
+        <ConfirmModal
+          title="Registrar corrección"
+          message={
+            <>
+              Vas a registrar un aporte de {goal.currency} {pendingConfirm} en
+              «{goal.name}». Es una corrección o retiro que reducirá el saldo
+              ahorrado. El historial conserva el asiento.
+            </>
+          }
+          confirmLabel="Registrar"
+          destructive
+          busy={addContribution.isPending}
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => submit(pendingConfirm, true)}
+        />
+      )}
     </form>
   );
 }

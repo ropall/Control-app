@@ -7,9 +7,10 @@ import { parseMoney, type Money } from "./money";
  * determina qué confirmaciones exige. Es la única fuente de estas reglas; la
  * capa HTTP traduce los errores a un 400.
  *
- * Corte 002: solo aportes positivos. El piso en 0 para montos negativos y la
- * confirmación que exigen se abordan en el corte 004; por eso `amount` queda
- * parseado en el resultado para que la transacción no lo vuelva a interpretar.
+ * Aportes positivos y negativos (correcciones/retiros). Un aporte negativo es
+ * válido mientras no deje el saldo por debajo de 0 (`currentAmount + amount >= 0`,
+ * piso inclusivo) y siempre exige confirmación explícita del usuario. El monto
+ * queda parseado en el resultado para que la transacción no lo reinterprete.
  */
 export interface ContributionInput {
   /** Monto del aporte como string decimal (p. ej. "50.00"), nunca float. */
@@ -75,10 +76,19 @@ export function evaluateContribution(
     });
   }
 
+  // Piso en 0: un aporte negativo no puede dejar el saldo por debajo de 0.
+  if (amount !== null && amount < 0n && goal.currentAmount + amount < 0n) {
+    errors.push({
+      field: "amount",
+      message: "Un aporte negativo no puede dejar el saldo por debajo de 0.",
+    });
+  }
+
   if (errors.length > 0) {
     return { errors, requiresConfirmation: false, amount: null };
   }
 
-  // Corte 002: solo positivos, que nunca requieren confirmación.
-  return { errors, requiresConfirmation: false, amount };
+  // Un aporte negativo (corrección/retiro) exige confirmación; uno positivo no.
+  // Sin errores, `amount` ya está parseado (no null).
+  return { errors, requiresConfirmation: amount !== null && amount < 0n, amount };
 }
