@@ -17,5 +17,5 @@ services:
 databases:
   - name: control-db
     databaseName: metas
-    user: postgres
+    user: control_user
     plan: free
