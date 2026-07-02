@@ -7,6 +7,7 @@ import {
   type FieldError,
   type Goal,
   type PaginatedGoals,
+  type ReactivateGoalInput,
   type UpdateGoalInput,
 } from "./types";
 
@@ -133,6 +134,21 @@ export async function abandonGoal(goalId: string): Promise<Goal> {
   const res = await fetch(`${BASE_URL}/v1/goals/${goalId}/abandon`, {
     method: "POST",
     headers: DEV_HEADERS,
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as Goal;
+}
+
+export async function reactivateGoal(
+  goalId: string,
+  input: ReactivateGoalInput,
+): Promise<Goal> {
+  const res = await fetch(`${BASE_URL}/v1/goals/${goalId}/reactivate`, {
+    method: "POST",
+    headers: { ...DEV_HEADERS, "content-type": "application/json" },
+    body: JSON.stringify(input),
   });
   if (!res.ok) {
     throw await parseError(res);

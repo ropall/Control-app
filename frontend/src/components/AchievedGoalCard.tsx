@@ -1,5 +1,8 @@
+import { useState } from "react";
+
 import type { Goal } from "../api/types";
 import { ProgressBar } from "./ProgressBar";
+import { ReactivateGoalForm } from "./ReactivateGoalForm";
 
 interface AchievedGoalCardProps {
   goal: Goal;
@@ -10,18 +13,28 @@ function money(currency: string, amount: string): string {
 }
 
 /**
- * Tarjeta de solo lectura para la bóveda de "Logrados". Sin editar/eliminar ni
- * formulario de aporte: reactivar una lograda (restándole saldo) es el corte
- * 008, todavía no construido.
+ * Tarjeta de la bóveda de "Logrados": de solo lectura salvo por "Reactivar",
+ * que la devuelve a activos con una nueva fecha límite (corte 008).
  */
 export function AchievedGoalCard({ goal }: AchievedGoalCardProps) {
+  const [reactivating, setReactivating] = useState(false);
+
   return (
     <article className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm">
       <header className="mb-2 flex items-start justify-between gap-2">
         <h3 className="font-semibold text-slate-800">{goal.name}</h3>
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
-          Lograda
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
+            Lograda
+          </span>
+          <button
+            type="button"
+            onClick={() => setReactivating((v) => !v)}
+            className="text-xs font-medium text-sky-600 hover:underline"
+          >
+            Reactivar
+          </button>
+        </div>
       </header>
 
       <ProgressBar percent={goal.progressPercent} achieved={goal.isAchieved} />
@@ -45,6 +58,13 @@ export function AchievedGoalCard({ goal }: AchievedGoalCardProps) {
         <p className="mt-2 text-xs text-slate-400">
           Lograda el {new Date(goal.completedAt).toLocaleDateString()}
         </p>
+      )}
+
+      {reactivating && (
+        <ReactivateGoalForm
+          goal={goal}
+          onClose={() => setReactivating(false)}
+        />
       )}
     </article>
   );

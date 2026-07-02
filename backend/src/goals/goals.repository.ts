@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
 
 import type { GoalCursor } from "../domain/goal-cursor";
+import { formatMoney, type Money } from "../domain/money";
 import { PG_POOL } from "../db/pool";
 import type { CreateGoalData, GoalRow } from "./goal.types";
 
@@ -195,5 +196,65 @@ export class GoalsRepository {
       [goalId, userId],
     );
     return result.rows[0] ?? null;
+  }
+
+  /**
+   * Reactiva una meta (lograda, vencida o abandonada): la vuelve a
+   * `status='active'` con la nueva `deadline` y, si `compensatingAmount` no es
+   * `null`, inserta ese asiento en el ledger para llevar el saldo a 0 en la
+   * **misma transacción** (mismo patrón que `ContributionsRepository`). Devuelve
+   * `null` si la meta no existe, no es del usuario o está eliminada.
+   */
+  async reactivate(
+    goalId: string,
+    userId: string,
+    changes: { newDeadline: string; compensatingAmount: Money | null },
+  ): Promise<GoalRow | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const goal = await client.query(
+        `SELECT 1 FROM goals
+         WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+         FOR UPDATE`,
+        [goalId, userId],
+      );
+      if (goal.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+
+      if (changes.compensatingAmount !== null) {
+        await client.query(
+          `INSERT INTO contributions (goal_id, user_id, amount)
+           VALUES ($1, $2, $3)`,
+          [goalId, userId, formatMoney(changes.compensatingAmount)],
+        );
+      }
+
+      const updated = await client.query<GoalRow>(
+        `UPDATE goals
+         SET deadline = $3,
+             status = 'active',
+             current_amount = current_amount + $4
+         WHERE id = $1 AND user_id = $2
+         RETURNING ${GoalsRepository.COLUMNS}`,
+        [
+          goalId,
+          userId,
+          changes.newDeadline,
+          formatMoney(changes.compensatingAmount ?? 0n),
+        ],
+      );
+
+      await client.query("COMMIT");
+      return updated.rows[0];
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 }

@@ -51,6 +51,16 @@ export interface CreateContributionInput {
   confirm?: boolean;
 }
 
+/** Reactiva una meta lograda, vencida o abandonada. */
+export interface ReactivateGoalInput {
+  /** Nueva fecha límite 'YYYY-MM-DD'. */
+  newDeadline: string;
+  /** `true` conserva el saldo actual; `false` lo lleva a 0. */
+  keepBalance: boolean;
+  /** Confirma reactivar una lograda restándole el saldo. Responde al `ConfirmModal`. */
+  confirm?: boolean;
+}
+
 export interface FieldError {
   field: string;
   message: string;

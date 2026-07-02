@@ -13,6 +13,7 @@ import {
 
 import { UserId } from "../common/user-id.decorator";
 import type { CreateGoalDto } from "./dto/create-goal.dto";
+import type { ReactivateGoalDto } from "./dto/reactivate-goal.dto";
 import type { UpdateGoalDto } from "./dto/update-goal.dto";
 import type { GoalResponse, PaginatedGoalsResponse } from "./goal.types";
 import { GoalsService } from "./goals.service";
@@ -75,5 +76,15 @@ export class GoalsController {
     @Param("id") id: string,
   ): Promise<GoalResponse> {
     return this.goals.abandonGoal(userId, id);
+  }
+
+  @Post(":id/reactivate")
+  @HttpCode(200)
+  reactivate(
+    @UserId() userId: string,
+    @Param("id") id: string,
+    @Body() dto: ReactivateGoalDto,
+  ): Promise<GoalResponse> {
+    return this.goals.reactivateGoal(userId, id, dto);
   }
 }

@@ -13,12 +13,14 @@ import {
   fetchAbandonedGoals,
   fetchAchievedGoals,
   fetchActiveGoals,
+  reactivateGoal,
   updateGoal,
 } from "../api/client";
 import type {
   CreateContributionInput,
   CreateGoalInput,
   Goal,
+  ReactivateGoalInput,
   UpdateGoalInput,
 } from "../api/types";
 
@@ -136,6 +138,24 @@ export function useAbandonGoal(goalId: string) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ABANDONED_GOALS_KEY });
+    },
+  });
+}
+
+/**
+ * Reactiva una meta (lograda, vencida o abandonada): vuelve a activos con una
+ * nueva fecha límite. Sin optimistic UI (a diferencia de eliminar/abandonar):
+ * viene de un histórico paginado (Logrados/Abandonadas), así que simplemente
+ * refrescamos las tres listas al terminar.
+ */
+export function useReactivateGoal(goalId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReactivateGoalInput) => reactivateGoal(goalId, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ACHIEVED_GOALS_KEY });
       void queryClient.invalidateQueries({ queryKey: ABANDONED_GOALS_KEY });
     },
   });

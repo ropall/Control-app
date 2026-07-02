@@ -10,11 +10,13 @@ import {
   encodeGoalCursor,
   type GoalCursor,
 } from "../domain/goal-cursor";
+import { evaluateReactivation } from "../domain/goal-transitions";
 import { sortActiveGoals } from "../domain/goal-sorter";
 import { evaluateGoalUpdate } from "../domain/goal-update";
 import { validateGoalCreation } from "../domain/goal-validation";
 import { parseMoney } from "../domain/money";
 import type { CreateGoalDto } from "./dto/create-goal.dto";
+import type { ReactivateGoalDto } from "./dto/reactivate-goal.dto";
 import type { UpdateGoalDto } from "./dto/update-goal.dto";
 import { toGoalResponse, today } from "./goal.mapper";
 import type {
@@ -122,6 +124,52 @@ export class GoalsService {
       throw new NotFoundException("Meta no encontrada o ya abandonada.");
     }
     return toGoalResponse(abandoned);
+  }
+
+  /**
+   * Reactiva una meta (lograda, vencida o abandonada): la vuelve a activos con
+   * una nueva `deadline`. `keepBalance` decide si se conserva el saldo (solo
+   * cambia la fecha) o si empieza desde cero (asiento compensatorio que lleva
+   * el saldo a 0). Reactivar una lograda restándole el saldo es destructivo:
+   * exige `confirm: true` (409 si falta), igual que abandonar/eliminar.
+   */
+  async reactivateGoal(
+    userId: string,
+    goalId: string,
+    dto: ReactivateGoalDto,
+  ): Promise<GoalResponse> {
+    const existing = await this.repository.findById(goalId, userId);
+    if (!existing || existing.deleted_at !== null) {
+      throw new NotFoundException("Meta no encontrada.");
+    }
+
+    const currentAmount = parseMoney(existing.current_amount);
+    const isAchieved = currentAmount >= parseMoney(existing.target_amount);
+
+    const decision = evaluateReactivation(dto, { currentAmount, isAchieved });
+    if (decision.errors.length > 0) {
+      throw new BadRequestException({
+        message: "Validación fallida",
+        errors: decision.errors,
+      });
+    }
+    if (decision.requiresConfirmation && dto.confirm !== true) {
+      throw new ConflictException({
+        message: "Reactivar esta meta restándole el saldo requiere confirmación.",
+        requiresConfirmation: true,
+      });
+    }
+
+    const reactivated = await this.repository.reactivate(goalId, userId, {
+      newDeadline: decision.newDeadline as string,
+      compensatingAmount: decision.compensatingAmount,
+    });
+    if (!reactivated) {
+      // La meta se eliminó entre la lectura y la escritura.
+      throw new NotFoundException("Meta no encontrada.");
+    }
+
+    return toGoalResponse(reactivated);
   }
 
   async listActiveGoals(userId: string): Promise<GoalResponse[]> {
