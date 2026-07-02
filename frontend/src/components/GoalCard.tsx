@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { Goal } from "../api/types";
-import { useDeleteGoal } from "../hooks/useGoals";
+import { useAbandonGoal, useDeleteGoal } from "../hooks/useGoals";
 import { ConfirmModal } from "./ConfirmModal";
 import { ContributionForm } from "./ContributionForm";
 import { EditGoalForm } from "./EditGoalForm";
@@ -18,7 +18,9 @@ function money(currency: string, amount: string): string {
 export function GoalCard({ goal }: GoalCardProps) {
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const deleteGoal = useDeleteGoal(goal.id);
+  const abandonGoal = useAbandonGoal(goal.id);
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -41,6 +43,13 @@ export function GoalCard({ goal }: GoalCardProps) {
             className="text-xs font-medium text-sky-600 hover:underline"
           >
             Editar
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingAbandon(true)}
+            className="text-xs font-medium text-slate-500 hover:underline"
+          >
+            Abandonar
           </button>
           <button
             type="button"
@@ -101,6 +110,28 @@ export function GoalCard({ goal }: GoalCardProps) {
           onConfirm={() =>
             deleteGoal.mutate(undefined, {
               onSuccess: () => setConfirmingDelete(false),
+            })
+          }
+        />
+      )}
+
+      {confirmingAbandon && (
+        <ConfirmModal
+          title="Abandonar meta"
+          message={
+            <>
+              ¿Seguro que quieres abandonar «{goal.name}»? Saldrá de tus metas
+              activas y quedará en «Abandonadas», con su historial de aportes
+              intacto. Podrás reactivarla más adelante.
+            </>
+          }
+          confirmLabel="Abandonar"
+          destructive
+          busy={abandonGoal.isPending}
+          onCancel={() => setConfirmingAbandon(false)}
+          onConfirm={() =>
+            abandonGoal.mutate(undefined, {
+              onSuccess: () => setConfirmingAbandon(false),
             })
           }
         />

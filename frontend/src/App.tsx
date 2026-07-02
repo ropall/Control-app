@@ -1,14 +1,16 @@
 import { useState } from "react";
 
+import { AbandonedGoalList } from "./components/AbandonedGoalList";
 import { AchievedGoalList } from "./components/AchievedGoalList";
 import { CreateGoalForm } from "./components/CreateGoalForm";
 import { GoalList } from "./components/GoalList";
 
-type Section = "active" | "achieved";
+type Section = "active" | "achieved" | "abandoned";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "active", label: "Activas" },
   { id: "achieved", label: "Logrados" },
+  { id: "abandoned", label: "Abandonadas" },
 ];
 
 export function App() {
@@ -45,7 +47,9 @@ export function App() {
                 </button>
               ))}
             </nav>
-            {section === "active" ? <GoalList /> : <AchievedGoalList />}
+            {section === "active" && <GoalList />}
+            {section === "achieved" && <AchievedGoalList />}
+            {section === "abandoned" && <AbandonedGoalList />}
           </section>
         </main>
       </div>

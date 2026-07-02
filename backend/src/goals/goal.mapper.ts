@@ -36,5 +36,6 @@ export function toGoalResponse(row: GoalRow, asOf: string = today()): GoalRespon
     isOverdue: derived.isOverdue,
     createdAt: row.created_at.toISOString(),
     completedAt: row.completed_at ? row.completed_at.toISOString() : null,
+    abandonedAt: row.abandoned_at ? row.abandoned_at.toISOString() : null,
   };
 }

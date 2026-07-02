@@ -6,9 +6,11 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  abandonGoal,
   createContribution,
   createGoal,
   deleteGoal,
+  fetchAbandonedGoals,
   fetchAchievedGoals,
   fetchActiveGoals,
   updateGoal,
@@ -40,6 +42,21 @@ export function useAchievedGoals() {
   return useInfiniteQuery({
     queryKey: ACHIEVED_GOALS_KEY,
     queryFn: ({ pageParam }) => fetchAchievedGoals(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+export const ABANDONED_GOALS_KEY = ["goals", "abandoned"] as const;
+
+/**
+ * Sección "Abandonadas", paginada por cursor. Mismo esquema que
+ * `useAchievedGoals`.
+ */
+export function useAbandonedGoals() {
+  return useInfiniteQuery({
+    queryKey: ABANDONED_GOALS_KEY,
+    queryFn: ({ pageParam }) => fetchAbandonedGoals(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
@@ -90,6 +107,36 @@ export function useDeleteGoal(goalId: string) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+    },
+  });
+}
+
+/**
+ * Abandona una meta con optimistic UI: desaparece de activos al instante
+ * (mismo patrón que `useDeleteGoal`) y refresca la lista de abandonadas. A
+ * diferencia de eliminar, conserva la meta (y su ledger) accesible en su
+ * propia sección.
+ */
+export function useAbandonGoal(goalId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => abandonGoal(goalId),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ACTIVE_GOALS_KEY });
+      const previous = queryClient.getQueryData<Goal[]>(ACTIVE_GOALS_KEY);
+      queryClient.setQueryData<Goal[]>(ACTIVE_GOALS_KEY, (goals) =>
+        goals?.filter((goal) => goal.id !== goalId),
+      );
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(ACTIVE_GOALS_KEY, context.previous);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ABANDONED_GOALS_KEY });
     },
   });
 }

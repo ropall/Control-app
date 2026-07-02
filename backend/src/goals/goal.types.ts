@@ -16,6 +16,7 @@ export interface GoalRow {
   status: GoalStatus;
   created_at: Date;
   completed_at: Date | null;
+  abandoned_at: Date | null;
   deleted_at: Date | null;
 }
 
@@ -43,6 +44,7 @@ export interface GoalResponse {
   isOverdue: boolean;
   createdAt: string;
   completedAt: string | null;
+  abandonedAt: string | null;
 }
 
 /** Página de un histórico (Logrados, Abandonadas) paginado por cursor. */

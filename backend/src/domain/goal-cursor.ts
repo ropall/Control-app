@@ -1,11 +1,13 @@
 /**
  * Cursor opaco para la paginación de históricos (Logrados, Abandonadas). Es
  * puro serializado/deserializado: no conoce SQL ni Postgres. Codifica el par
- * `(completedAt, id)` que determina la posición en el orden `completed_at DESC,
- * id DESC` usado por la bóveda de "Logrados".
+ * `(at, id)` que determina la posición en el orden `<columna> DESC, id DESC`
+ * usado por cada bóveda (`completed_at` en Logrados, `abandoned_at` en
+ * Abandonadas): ambas comparten la misma forma de cursor porque solo difieren
+ * en qué columna de timestamp ordenan.
  */
 export interface GoalCursor {
-  completedAt: string;
+  at: string;
   id: string;
 }
 
@@ -25,11 +27,11 @@ export function decodeGoalCursor(raw: string): GoalCursor | null {
   if (
     typeof parsed !== "object" ||
     parsed === null ||
-    typeof (parsed as GoalCursor).completedAt !== "string" ||
+    typeof (parsed as GoalCursor).at !== "string" ||
     typeof (parsed as GoalCursor).id !== "string"
   ) {
     return null;
   }
 
-  return { completedAt: (parsed as GoalCursor).completedAt, id: (parsed as GoalCursor).id };
+  return { at: (parsed as GoalCursor).at, id: (parsed as GoalCursor).id };
 }

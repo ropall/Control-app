@@ -20,7 +20,7 @@ export class GoalsRepository {
     currency,
     deadline::text        AS deadline,
     current_amount::text  AS current_amount,
-    status, created_at, completed_at, deleted_at`;
+    status, created_at, completed_at, abandoned_at, deleted_at`;
 
   async create(data: CreateGoalData): Promise<GoalRow> {
     const result = await this.pool.query<GoalRow>(
@@ -131,7 +131,7 @@ export class GoalsRepository {
     const values: unknown[] = [userId, limit];
     let cursorClause = "";
     if (cursor) {
-      values.push(cursor.completedAt, cursor.id);
+      values.push(cursor.at, cursor.id);
       cursorClause = `AND (completed_at, id) < ($3::timestamptz, $4::uuid)`;
     }
 
@@ -148,5 +148,52 @@ export class GoalsRepository {
       values,
     );
     return result.rows;
+  }
+
+  /**
+   * Página de metas abandonadas (`status='abandoned'`) del usuario, más
+   * recientes primero. Mismo esquema de cursor que `listAchieved`, pero
+   * ordenado por `abandoned_at`.
+   */
+  async listAbandoned(
+    userId: string,
+    cursor: GoalCursor | null,
+    limit: number,
+  ): Promise<GoalRow[]> {
+    const values: unknown[] = [userId, limit];
+    let cursorClause = "";
+    if (cursor) {
+      values.push(cursor.at, cursor.id);
+      cursorClause = `AND (abandoned_at, id) < ($3::timestamptz, $4::uuid)`;
+    }
+
+    const result = await this.pool.query<GoalRow>(
+      `SELECT ${GoalsRepository.COLUMNS}
+       FROM goals
+       WHERE user_id = $1
+         AND deleted_at IS NULL
+         AND status = 'abandoned'
+         ${cursorClause}
+       ORDER BY abandoned_at DESC, id DESC
+       LIMIT $2`,
+      values,
+    );
+    return result.rows;
+  }
+
+  /**
+   * Marca una meta activa como abandonada (`status='abandoned'`,
+   * `abandoned_at=now()`). Conserva su ledger; no es un borrado. Devuelve
+   * `null` si la meta no existe, no es del usuario, está eliminada o ya no
+   * está activa (idempotencia: no se puede volver a abandonar).
+   */
+  async abandon(goalId: string, userId: string): Promise<GoalRow | null> {
+    const result = await this.pool.query<GoalRow>(
+      `UPDATE goals SET status = 'abandoned', abandoned_at = now()
+       WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL AND status = 'active'
+       RETURNING ${GoalsRepository.COLUMNS}`,
+      [goalId, userId],
+    );
+    return result.rows[0] ?? null;
   }
 }

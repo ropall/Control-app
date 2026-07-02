@@ -42,8 +42,11 @@ export class GoalsController {
     if (status === "achieved") {
       return this.goals.listAchievedGoals(userId, cursor, limit);
     }
+    if (status === "abandoned") {
+      return this.goals.listAbandonedGoals(userId, cursor, limit);
+    }
     throw new BadRequestException(
-      `status='${status}' aún no está soportado; usa status=active|achieved.`,
+      `status='${status}' aún no está soportado; usa status=active|achieved|abandoned.`,
     );
   }
 
@@ -63,5 +66,14 @@ export class GoalsController {
     @Param("id") id: string,
   ): Promise<void> {
     return this.goals.deleteGoal(userId, id);
+  }
+
+  @Post(":id/abandon")
+  @HttpCode(200)
+  abandon(
+    @UserId() userId: string,
+    @Param("id") id: string,
+  ): Promise<GoalResponse> {
+    return this.goals.abandonGoal(userId, id);
   }
 }

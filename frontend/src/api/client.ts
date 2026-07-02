@@ -76,6 +76,22 @@ export async function fetchAchievedGoals(
   return (await res.json()) as PaginatedGoals;
 }
 
+export async function fetchAbandonedGoals(
+  cursor?: string | null,
+): Promise<PaginatedGoals> {
+  const params = new URLSearchParams({ status: "abandoned" });
+  if (cursor) {
+    params.set("cursor", cursor);
+  }
+  const res = await fetch(`${BASE_URL}/v1/goals?${params.toString()}`, {
+    headers: DEV_HEADERS,
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as PaginatedGoals;
+}
+
 export async function createGoal(input: CreateGoalInput): Promise<Goal> {
   const res = await fetch(`${BASE_URL}/v1/goals`, {
     method: "POST",
@@ -111,6 +127,17 @@ export async function deleteGoal(goalId: string): Promise<void> {
   if (!res.ok) {
     throw await parseError(res);
   }
+}
+
+export async function abandonGoal(goalId: string): Promise<Goal> {
+  const res = await fetch(`${BASE_URL}/v1/goals/${goalId}/abandon`, {
+    method: "POST",
+    headers: DEV_HEADERS,
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as Goal;
 }
 
 export async function fetchContributions(

@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { decodeGoalCursor, encodeGoalCursor } from "../domain/goal-cursor";
+import {
+  decodeGoalCursor,
+  encodeGoalCursor,
+  type GoalCursor,
+} from "../domain/goal-cursor";
 import { sortActiveGoals } from "../domain/goal-sorter";
 import { evaluateGoalUpdate } from "../domain/goal-update";
 import { validateGoalCreation } from "../domain/goal-validation";
@@ -13,7 +17,11 @@ import { parseMoney } from "../domain/money";
 import type { CreateGoalDto } from "./dto/create-goal.dto";
 import type { UpdateGoalDto } from "./dto/update-goal.dto";
 import { toGoalResponse, today } from "./goal.mapper";
-import type { GoalResponse, PaginatedGoalsResponse } from "./goal.types";
+import type {
+  GoalResponse,
+  GoalRow,
+  PaginatedGoalsResponse,
+} from "./goal.types";
 import { GoalsRepository } from "./goals.repository";
 
 /** Tamaño de página por defecto y máximo para los históricos paginados. */
@@ -101,6 +109,21 @@ export class GoalsService {
     }
   }
 
+  /**
+   * Marca una meta activa como abandonada. Sale de activos pero conserva su
+   * ledger (abandonar ≠ eliminar). La confirmación ("¿seguro?") es
+   * responsabilidad del `ConfirmModal` del frontend, igual que eliminar: no
+   * hay un 409 aquí porque abandonar no es reversible en números (no toca el
+   * ledger), solo en estado.
+   */
+  async abandonGoal(userId: string, goalId: string): Promise<GoalResponse> {
+    const abandoned = await this.repository.abandon(goalId, userId);
+    if (!abandoned) {
+      throw new NotFoundException("Meta no encontrada o ya abandonada.");
+    }
+    return toGoalResponse(abandoned);
+  }
+
   async listActiveGoals(userId: string): Promise<GoalResponse[]> {
     const asOf = today();
     const rows = await this.repository.listActive(userId);
@@ -120,25 +143,59 @@ export class GoalsService {
     cursorRaw: string | undefined,
     limitRaw: string | undefined,
   ): Promise<PaginatedGoalsResponse> {
+    return this.paginateHistory(
+      cursorRaw,
+      limitRaw,
+      (cursor, limit) => this.repository.listAchieved(userId, cursor, limit),
+      (row) => row.completed_at,
+    );
+  }
+
+  /**
+   * Página de la sección "Abandonadas", más recientes primero. Mismo esquema
+   * de cursor/paginación que `listAchievedGoals`, ordenado por `abandoned_at`.
+   */
+  async listAbandonedGoals(
+    userId: string,
+    cursorRaw: string | undefined,
+    limitRaw: string | undefined,
+  ): Promise<PaginatedGoalsResponse> {
+    return this.paginateHistory(
+      cursorRaw,
+      limitRaw,
+      (cursor, limit) => this.repository.listAbandoned(userId, cursor, limit),
+      (row) => row.abandoned_at,
+    );
+  }
+
+  /**
+   * Paginación por cursor compartida por los históricos (Logrados,
+   * Abandonadas): solo difieren en de dónde vienen las filas y qué columna de
+   * timestamp determina el orden/cursor.
+   */
+  private async paginateHistory(
+    cursorRaw: string | undefined,
+    limitRaw: string | undefined,
+    fetchRows: (cursor: GoalCursor | null, limit: number) => Promise<GoalRow[]>,
+    cursorTimestamp: (row: GoalRow) => Date | null,
+  ): Promise<PaginatedGoalsResponse> {
     const cursor = cursorRaw ? decodeGoalCursor(cursorRaw) : null;
     if (cursorRaw && !cursor) {
       throw new BadRequestException("Cursor inválido.");
     }
 
     const limit = parsePageSize(limitRaw);
-    const rows = await this.repository.listAchieved(userId, cursor, limit + 1);
+    const rows = await fetchRows(cursor, limit + 1);
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     const last = page[page.length - 1];
+    const lastAt = last ? cursorTimestamp(last) : null;
 
     return {
       items: page.map((row) => toGoalResponse(row)),
       nextCursor:
-        hasMore && last && last.completed_at
-          ? encodeGoalCursor({
-              completedAt: last.completed_at.toISOString(),
-              id: last.id,
-            })
+        hasMore && last && lastAt
+          ? encodeGoalCursor({ at: lastAt.toISOString(), id: last.id })
           : null,
     };
   }

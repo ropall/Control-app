@@ -13,6 +13,7 @@ export interface Goal {
   isOverdue: boolean;
   createdAt: string;
   completedAt: string | null;
+  abandonedAt: string | null;
 }
 
 /** Página de un histórico (Logrados, Abandonadas) paginado por cursor. */
