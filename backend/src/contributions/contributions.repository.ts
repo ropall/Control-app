@@ -82,8 +82,19 @@ export class ContributionsRepository {
         [goalId, userId, amount],
       );
 
+      // `completed_at` marca la primera culminación (solo historial/orden de
+      // la bóveda de "Logrados"); una vez fijada no se vuelve a tocar aquí,
+      // aunque un aporte negativo posterior baje el saldo por debajo del
+      // objetivo (`isAchieved` se re-deriva; la reactivación es el corte 008).
       await client.query(
-        `UPDATE goals SET current_amount = current_amount + $2 WHERE id = $1`,
+        `UPDATE goals
+         SET current_amount = current_amount + $2,
+             completed_at = CASE
+               WHEN completed_at IS NULL AND current_amount + $2 >= target_amount
+               THEN now()
+               ELSE completed_at
+             END
+         WHERE id = $1`,
         [goalId, amount],
       );
 

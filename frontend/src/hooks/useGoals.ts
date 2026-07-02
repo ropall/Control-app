@@ -1,9 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import {
   createContribution,
   createGoal,
   deleteGoal,
+  fetchAchievedGoals,
   fetchActiveGoals,
   updateGoal,
 } from "../api/client";
@@ -21,6 +27,21 @@ export function useActiveGoals() {
   return useQuery({
     queryKey: ACTIVE_GOALS_KEY,
     queryFn: fetchActiveGoals,
+  });
+}
+
+export const ACHIEVED_GOALS_KEY = ["goals", "achieved"] as const;
+
+/**
+ * Bóveda de "Logrados", paginada por cursor. `fetchNextPage` pide la
+ * siguiente página; `hasNextPage` refleja si el backend devolvió `nextCursor`.
+ */
+export function useAchievedGoals() {
+  return useInfiniteQuery({
+    queryKey: ACHIEVED_GOALS_KEY,
+    queryFn: ({ pageParam }) => fetchAchievedGoals(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 }
 
@@ -101,7 +122,10 @@ export function useAddContribution(goalId: string) {
       }
     },
     onSettled: () => {
+      // Un aporte puede cruzar el objetivo (pasa a Logrados) o retirar saldo de
+      // una meta ya lograda (issue 008), así que ambas listas se refrescan.
       void queryClient.invalidateQueries({ queryKey: ACTIVE_GOALS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ACHIEVED_GOALS_KEY });
     },
   });
 }

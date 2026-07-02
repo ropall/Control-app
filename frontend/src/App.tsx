@@ -1,7 +1,19 @@
+import { useState } from "react";
+
+import { AchievedGoalList } from "./components/AchievedGoalList";
 import { CreateGoalForm } from "./components/CreateGoalForm";
 import { GoalList } from "./components/GoalList";
 
+type Section = "active" | "achieved";
+
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "active", label: "Activas" },
+  { id: "achieved", label: "Logrados" },
+];
+
 export function App() {
+  const [section, setSection] = useState<Section>("active");
+
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="mx-auto max-w-5xl px-4 py-8">
@@ -17,10 +29,23 @@ export function App() {
             <CreateGoalForm />
           </aside>
           <section>
-            <h2 className="mb-4 text-lg font-semibold text-slate-800">
-              Metas activas
-            </h2>
-            <GoalList />
+            <nav className="mb-4 flex gap-2 border-b border-slate-200">
+              {SECTIONS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSection(tab.id)}
+                  className={`px-3 py-2 text-sm font-semibold ${
+                    section === tab.id
+                      ? "border-b-2 border-sky-600 text-sky-700"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+            {section === "active" ? <GoalList /> : <AchievedGoalList />}
           </section>
         </main>
       </div>

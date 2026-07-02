@@ -6,6 +6,7 @@ import {
   type CreateGoalInput,
   type FieldError,
   type Goal,
+  type PaginatedGoals,
   type UpdateGoalInput,
 } from "./types";
 
@@ -57,6 +58,22 @@ export async function fetchActiveGoals(): Promise<Goal[]> {
     throw await parseError(res);
   }
   return (await res.json()) as Goal[];
+}
+
+export async function fetchAchievedGoals(
+  cursor?: string | null,
+): Promise<PaginatedGoals> {
+  const params = new URLSearchParams({ status: "achieved" });
+  if (cursor) {
+    params.set("cursor", cursor);
+  }
+  const res = await fetch(`${BASE_URL}/v1/goals?${params.toString()}`, {
+    headers: DEV_HEADERS,
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as PaginatedGoals;
 }
 
 export async function createGoal(input: CreateGoalInput): Promise<Goal> {

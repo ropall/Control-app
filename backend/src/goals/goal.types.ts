@@ -44,3 +44,9 @@ export interface GoalResponse {
   createdAt: string;
   completedAt: string | null;
 }
+
+/** Página de un histórico (Logrados, Abandonadas) paginado por cursor. */
+export interface PaginatedGoalsResponse {
+  items: GoalResponse[];
+  nextCursor: string | null;
+}

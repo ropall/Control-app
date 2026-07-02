@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { decodeGoalCursor, encodeGoalCursor } from "../domain/goal-cursor";
 import { sortActiveGoals } from "../domain/goal-sorter";
 import { evaluateGoalUpdate } from "../domain/goal-update";
 import { validateGoalCreation } from "../domain/goal-validation";
@@ -12,8 +13,12 @@ import { parseMoney } from "../domain/money";
 import type { CreateGoalDto } from "./dto/create-goal.dto";
 import type { UpdateGoalDto } from "./dto/update-goal.dto";
 import { toGoalResponse, today } from "./goal.mapper";
-import type { GoalResponse } from "./goal.types";
+import type { GoalResponse, PaginatedGoalsResponse } from "./goal.types";
 import { GoalsRepository } from "./goals.repository";
+
+/** Tamaño de página por defecto y máximo para los históricos paginados. */
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
 
 /**
  * Orquesta dominio + persistencia para las metas. Capa fina: valida con el
@@ -104,4 +109,50 @@ export class GoalsService {
     // final (vencidas al tope) solo se conoce aquí, no en el ORDER BY de SQL.
     return sortActiveGoals(goals);
   }
+
+  /**
+   * Página de la bóveda de "Logrados", más recientes primero. `cursorRaw` es
+   * el cursor opaco devuelto como `nextCursor` de la página anterior (`null`
+   * o ausente para la primera página).
+   */
+  async listAchievedGoals(
+    userId: string,
+    cursorRaw: string | undefined,
+    limitRaw: string | undefined,
+  ): Promise<PaginatedGoalsResponse> {
+    const cursor = cursorRaw ? decodeGoalCursor(cursorRaw) : null;
+    if (cursorRaw && !cursor) {
+      throw new BadRequestException("Cursor inválido.");
+    }
+
+    const limit = parsePageSize(limitRaw);
+    const rows = await this.repository.listAchieved(userId, cursor, limit + 1);
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page[page.length - 1];
+
+    return {
+      items: page.map((row) => toGoalResponse(row)),
+      nextCursor:
+        hasMore && last && last.completed_at
+          ? encodeGoalCursor({
+              completedAt: last.completed_at.toISOString(),
+              id: last.id,
+            })
+          : null,
+    };
+  }
+}
+
+function parsePageSize(raw: string | undefined): number {
+  if (raw === undefined) {
+    return DEFAULT_PAGE_SIZE;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_PAGE_SIZE) {
+    throw new BadRequestException(
+      `limit debe ser un entero entre 1 y ${MAX_PAGE_SIZE}.`,
+    );
+  }
+  return parsed;
 }

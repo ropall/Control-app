@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
 
+import type { GoalCursor } from "../domain/goal-cursor";
 import { PG_POOL } from "../db/pool";
 import type { CreateGoalData, GoalRow } from "./goal.types";
 
@@ -96,7 +97,11 @@ export class GoalsRepository {
     return (result.rowCount ?? 0) > 0;
   }
 
-  /** Metas activas (no eliminadas) del usuario, ordenadas por fecha próxima. */
+  /**
+   * Metas activas (no eliminadas, no logradas) del usuario, ordenadas por
+   * fecha próxima. Las logradas (`current_amount >= target_amount`) se
+   * excluyen: viven en la bóveda de "Logrados" (`listAchieved`).
+   */
   async listActive(userId: string): Promise<GoalRow[]> {
     const result = await this.pool.query<GoalRow>(
       `SELECT ${GoalsRepository.COLUMNS}
@@ -104,8 +109,43 @@ export class GoalsRepository {
        WHERE user_id = $1
          AND deleted_at IS NULL
          AND status = 'active'
+         AND current_amount < target_amount
        ORDER BY deadline ASC, created_at ASC`,
       [userId],
+    );
+    return result.rows;
+  }
+
+  /**
+   * Página de metas logradas (`status='active'` y `current_amount >=
+   * target_amount`) del usuario, más recientes primero. `cursor` es la
+   * posición `(completed_at, id)` de la última fila ya vista; `null` trae la
+   * primera página. Pide `limit + 1` filas para que el servicio detecte si hay
+   * página siguiente sin una segunda consulta.
+   */
+  async listAchieved(
+    userId: string,
+    cursor: GoalCursor | null,
+    limit: number,
+  ): Promise<GoalRow[]> {
+    const values: unknown[] = [userId, limit];
+    let cursorClause = "";
+    if (cursor) {
+      values.push(cursor.completedAt, cursor.id);
+      cursorClause = `AND (completed_at, id) < ($3::timestamptz, $4::uuid)`;
+    }
+
+    const result = await this.pool.query<GoalRow>(
+      `SELECT ${GoalsRepository.COLUMNS}
+       FROM goals
+       WHERE user_id = $1
+         AND deleted_at IS NULL
+         AND status = 'active'
+         AND current_amount >= target_amount
+         ${cursorClause}
+       ORDER BY completed_at DESC, id DESC
+       LIMIT $2`,
+      values,
     );
     return result.rows;
   }

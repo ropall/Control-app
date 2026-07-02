@@ -14,7 +14,7 @@ import {
 import { UserId } from "../common/user-id.decorator";
 import type { CreateGoalDto } from "./dto/create-goal.dto";
 import type { UpdateGoalDto } from "./dto/update-goal.dto";
-import type { GoalResponse } from "./goal.types";
+import type { GoalResponse, PaginatedGoalsResponse } from "./goal.types";
 import { GoalsService } from "./goals.service";
 
 @Controller("v1/goals")
@@ -33,13 +33,18 @@ export class GoalsController {
   list(
     @UserId() userId: string,
     @Query("status") status = "active",
-  ): Promise<GoalResponse[]> {
-    if (status !== "active") {
-      throw new BadRequestException(
-        `status='${status}' aún no está soportado; usa status=active.`,
-      );
+    @Query("cursor") cursor?: string,
+    @Query("limit") limit?: string,
+  ): Promise<GoalResponse[] | PaginatedGoalsResponse> {
+    if (status === "active") {
+      return this.goals.listActiveGoals(userId);
     }
-    return this.goals.listActiveGoals(userId);
+    if (status === "achieved") {
+      return this.goals.listAchievedGoals(userId, cursor, limit);
+    }
+    throw new BadRequestException(
+      `status='${status}' aún no está soportado; usa status=active|achieved.`,
+    );
   }
 
   @Patch(":id")

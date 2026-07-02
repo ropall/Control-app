@@ -15,6 +15,12 @@ export interface Goal {
   completedAt: string | null;
 }
 
+/** Página de un histórico (Logrados, Abandonadas) paginado por cursor. */
+export interface PaginatedGoals {
+  items: Goal[];
+  nextCursor: string | null;
+}
+
 export interface CreateGoalInput {
   name: string;
   targetAmount: string;
