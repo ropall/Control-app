@@ -20,9 +20,8 @@ for ((i=1; i<=$1; i++)); do
   issues=$(cat issues/*.md 2>/dev/null || echo "No issues found")
   prompt=$(cat ralph/prompt.md)
 
-  docker sandbox run claude . -- \
+  claude -p --permission-mode bypassPermissions \
     --verbose \
-    --print \
     --output-format stream-json \
     "Previous commits: $commits Issues: $issues $prompt" \
   | grep --line-buffered '^{' \
