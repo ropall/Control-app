@@ -87,24 +87,28 @@ export function ReactivateGoalForm({ goal, onClose }: ReactivateGoalFormProps) {
           <legend className="mb-1 font-medium text-slate-700">
             Saldo actual ({goal.currency} {goal.currentAmount})
           </legend>
-          <label className="mr-4 inline-flex items-center gap-1">
-            <input
-              type="radio"
-              name={`keep-balance-${goal.id}`}
-              checked={keepBalance}
-              onChange={() => setKeepBalance(true)}
-            />
-            Conservar saldo
-          </label>
-          <label className="inline-flex items-center gap-1">
-            <input
-              type="radio"
-              name={`keep-balance-${goal.id}`}
-              checked={!keepBalance}
-              onChange={() => setKeepBalance(false)}
-            />
-            Empezar desde cero
-          </label>
+          <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-4">
+            <label className="inline-flex items-center gap-2 py-1.5">
+              <input
+                type="radio"
+                name={`keep-balance-${goal.id}`}
+                checked={keepBalance}
+                onChange={() => setKeepBalance(true)}
+                className="h-4 w-4"
+              />
+              Conservar saldo
+            </label>
+            <label className="inline-flex items-center gap-2 py-1.5">
+              <input
+                type="radio"
+                name={`keep-balance-${goal.id}`}
+                checked={!keepBalance}
+                onChange={() => setKeepBalance(false)}
+                className="h-4 w-4"
+              />
+              Empezar desde cero
+            </label>
+          </div>
           {fieldErrors.keepBalance && (
             <span className="mt-1 block text-xs text-red-600">
               {fieldErrors.keepBalance}
@@ -118,14 +122,14 @@ export function ReactivateGoalForm({ goal, onClose }: ReactivateGoalFormProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+            className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={reactivateGoal.isPending}
-            className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-sky-700 disabled:opacity-50"
+            className="rounded-lg bg-sky-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-sky-700 disabled:opacity-50"
           >
             Reactivar
           </button>

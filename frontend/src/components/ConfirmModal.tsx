@@ -38,7 +38,7 @@ export function ConfirmModal({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
+        className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-xl bg-white p-5 shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
         <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
@@ -48,7 +48,7 @@ export function ConfirmModal({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+            className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -56,7 +56,7 @@ export function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className={`rounded-lg px-3 py-2 text-sm font-medium text-white transition disabled:opacity-50 ${
+            className={`rounded-lg px-3 py-2.5 text-sm font-medium text-white transition disabled:opacity-50 ${
               destructive
                 ? "bg-red-600 hover:bg-red-700"
                 : "bg-sky-600 hover:bg-sky-700"

@@ -92,7 +92,7 @@ export function CreateGoalForm() {
       <button
         type="submit"
         disabled={createGoal.isPending}
-        className="w-full rounded-lg bg-sky-600 px-4 py-2 font-medium text-white transition hover:bg-sky-700 disabled:opacity-50 sm:w-auto"
+        className="w-full rounded-lg bg-sky-600 px-4 py-2.5 font-medium text-white transition hover:bg-sky-700 disabled:opacity-50 sm:w-auto"
       >
         {createGoal.isPending ? "Creando…" : "Crear meta"}
       </button>

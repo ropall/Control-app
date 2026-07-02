@@ -37,7 +37,7 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setSection(tab.id)}
-                  className={`px-3 py-2 text-sm font-semibold ${
+                  className={`px-3 py-2.5 text-sm font-semibold ${
                     section === tab.id
                       ? "border-b-2 border-sky-600 text-sky-700"
                       : "text-slate-500 hover:text-slate-700"

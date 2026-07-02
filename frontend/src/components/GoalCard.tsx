@@ -24,9 +24,11 @@ export function GoalCard({ goal }: GoalCardProps) {
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <header className="mb-2 flex items-start justify-between gap-2">
-        <h3 className="font-semibold text-slate-800">{goal.name}</h3>
-        <div className="flex items-center gap-2">
+      <header className="mb-2 flex flex-col gap-2">
+        <h3 className="break-words font-semibold text-slate-800">
+          {goal.name}
+        </h3>
+        <div className="flex flex-wrap items-center gap-1">
           {goal.isOverdue && (
             <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
               Vencida
@@ -40,21 +42,21 @@ export function GoalCard({ goal }: GoalCardProps) {
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
-            className="text-xs font-medium text-sky-600 hover:underline"
+            className="rounded px-2 py-1.5 text-xs font-medium text-sky-600 hover:bg-sky-50"
           >
             Editar
           </button>
           <button
             type="button"
             onClick={() => setConfirmingAbandon(true)}
-            className="text-xs font-medium text-slate-500 hover:underline"
+            className="rounded px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100"
           >
             Abandonar
           </button>
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
-            className="text-xs font-medium text-red-600 hover:underline"
+            className="rounded px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
           >
             Eliminar
           </button>
@@ -66,19 +68,19 @@ export function GoalCard({ goal }: GoalCardProps) {
       <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
         <div>
           <dt className="text-slate-500">Ahorrado</dt>
-          <dd className="font-medium text-slate-800">
+          <dd className="break-words font-medium text-slate-800">
             {money(goal.currency, goal.currentAmount)}
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Objetivo</dt>
-          <dd className="font-medium text-slate-800">
+          <dd className="break-words font-medium text-slate-800">
             {money(goal.currency, goal.targetAmount)}
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Restante</dt>
-          <dd className="font-medium text-slate-800">
+          <dd className="break-words font-medium text-slate-800">
             {money(goal.currency, goal.remainingAmount)}
           </dd>
         </div>

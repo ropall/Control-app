@@ -69,7 +69,7 @@ export function ContributionForm({ goal }: ContributionFormProps) {
         <button
           type="submit"
           disabled={addContribution.isPending}
-          className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-sky-700 disabled:opacity-50"
+          className="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-sky-700 disabled:opacity-50"
         >
           Aportar
         </button>

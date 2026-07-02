@@ -37,7 +37,7 @@ export function AchievedGoalList() {
 
   return (
     <div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
         {goals.map((goal) => (
           <AchievedGoalCard key={goal.id} goal={goal} />
         ))}
@@ -48,7 +48,7 @@ export function AchievedGoalList() {
           type="button"
           onClick={() => void fetchNextPage()}
           disabled={isFetchingNextPage}
-          className="mt-4 w-full rounded-lg border border-slate-200 bg-white py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          className="mt-4 w-full rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
         >
           {isFetchingNextPage ? "Cargando…" : "Cargar más"}
         </button>
